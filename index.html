@@ -54,10 +54,41 @@ textarea.body{width:100%;min-height:440px;border:0;resize:vertical;background:tr
 .hint{font-size:13px;color:var(--muted);margin:0}
 .warn{color:#9A3412}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .warn{color:#F0A66B}}
+.hidden{display:none!important}
+:root{--st-run:#A86B0B;--st-no:#B03A2E;--st-ok:#2F7D4F}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--st-run:#E0A44A;--st-no:#E5806F;--st-ok:#6FBF8C}}
+:root[data-theme="dark"]{--st-run:#E0A44A;--st-no:#E5806F;--st-ok:#6FBF8C}
+.tabs{max-width:1080px;margin:0 auto;padding:12px 16px 0;display:flex;gap:4px}
+.tabs button{background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.trk{max-width:1080px;margin:0 auto;padding:20px 16px 32px}
+.trkform{display:grid;grid-template-columns:1.2fr 1.2fr 150px auto auto;gap:10px;align-items:end;background:var(--panel);border:1px solid var(--line);padding:14px}
+@media (max-width:760px){.trkform{grid-template-columns:1fr 1fr}}
+.chk{display:flex;gap:8px;align-items:center;padding:9px 0;cursor:pointer;white-space:nowrap}
+.chk input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.tbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 10px}
+.tbar>input{max-width:230px;margin-left:auto}
+.flt[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);background:var(--paper)}
+table{width:100%;border-collapse:collapse;min-width:700px}
+th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line)}
+td{padding:4px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td:first-child{border-left:4px solid var(--st)}
+tr.st-run{--st:var(--st-run)}tr.st-no{--st:var(--st-no)}tr.st-ok{--st:var(--st-ok)}
+td input[type=text]{border-color:transparent;background:transparent;padding:7px 6px}
+td input[type=text]:hover{border-color:var(--line)}
+td .chk{padding:4px 0}
+td .del{background:transparent;color:var(--muted);border:0;padding:6px 8px;font-weight:400}
+td .del:hover{color:var(--st-no)}
+.empty{color:var(--muted);padding:18px 10px}
 </style>
 </head>
 <body>
-<div class="app">
+<nav class="tabs" aria-label="Sections">
+  <button data-tab="mail" aria-selected="true">E-mails</button>
+  <button data-tab="trk" aria-selected="false">Goodwill tracker</button>
+</nav>
+<div class="app" id="tabMail">
 <aside>
   <h1>E-mail client</h1>
 
@@ -114,6 +145,35 @@ textarea.body{width:100%;min-height:440px;border:0;resize:vertical;background:tr
   <p class="hint">Le texte est modifiable avant la copie. Changer un réglage à gauche régénère le message.</p>
 </main>
 </div>
+
+<section class="trk hidden" id="tabTrk">
+  <div class="trkform">
+    <div><label class="lbl" for="tNum">N° de dossier</label><input type="text" id="tNum" autocomplete="off"></div>
+    <div><label class="lbl" for="tTrame">Trame</label><input type="text" id="tTrame" autocomplete="off"></div>
+    <div><label class="lbl" for="tSt">Statut</label><select id="tSt"><option>En cours</option><option>Refusé</option><option>Validée</option></select></div>
+    <label class="chk"><input type="checkbox" id="tDealer"> Dealer appelé</label>
+    <button id="tAdd">Ajouter</button>
+  </div>
+  <p id="tMsg" class="hint" role="status" style="margin-top:8px"></p>
+  <div class="tbar">
+    <div class="bar" id="tFilters">
+      <button class="alt flt" data-f="all" data-l="Tous">Tous</button>
+      <button class="alt flt" data-f="En cours" data-l="En cours">En cours</button>
+      <button class="alt flt" data-f="Validée" data-l="Validée">Validée</button>
+      <button class="alt flt" data-f="Refusé" data-l="Refusé">Refusé</button>
+      <button class="alt flt" data-f="todo" data-l="Dealer non appelé">Dealer non appelé</button>
+    </div>
+    <input type="text" id="tSearch" placeholder="Rechercher un dossier…" aria-label="Rechercher">
+  </div>
+  <div class="tblwrap">
+    <table>
+      <thead><tr><th>N° de dossier</th><th>Trame</th><th>Statut</th><th>Dealer</th><th>Ajouté le</th><th></th></tr></thead>
+      <tbody id="tBody"></tbody>
+    </table>
+  </div>
+  <div class="bar" style="margin-top:12px"><button class="alt" id="tCopy">Copier pour Excel / Sheets</button></div>
+  <p class="hint" style="margin-top:8px">Les données sont enregistrées dans ce navigateur uniquement (pas sur un autre appareil).</p>
+</section>
 
 <script>
 const SIGN = "Cordialement,\n\nService Client\nIHEB B.A";
@@ -237,6 +297,75 @@ document.querySelectorAll("aside input, aside select, aside textarea").forEach(e
 $("copyAll").onclick = () => copy("Objet : " + $("objet").value + "\n\n" + $("body").value, "E-mail copié");
 $("copyBody").onclick = () => copy($("body").value, "Corps copié");
 render();
+
+/* Goodwill tracker */
+const KEY = 'goodwill_v1';
+let rows = [], flt = 'all';
+try { rows = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { rows = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) { $('tMsg').textContent = 'Enregistrement local indisponible : les données seront perdues à la fermeture.'; } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CLS = { 'En cours': 'run', 'Refusé': 'no', 'Validée': 'ok' };
+const match = (r, k) => k === 'all' || (k === 'todo' ? !r.dealer : r.st === k);
+
+function drawT() {
+  const q = $('tSearch').value.trim().toLowerCase();
+  document.querySelectorAll('#tFilters button').forEach(b => {
+    b.textContent = b.dataset.l + ' (' + rows.filter(r => match(r, b.dataset.f)).length + ')';
+    b.setAttribute('aria-pressed', b.dataset.f === flt);
+  });
+  const list = rows.filter(r => match(r, flt) && (!q || (r.num + ' ' + r.trame).toLowerCase().includes(q)));
+  $('tBody').innerHTML = list.length ? list.map(r => '<tr class="st-' + CLS[r.st] + '">' +
+    '<td><input type="text" data-id="' + r.id + '" data-k="num" value="' + esc(r.num) + '" aria-label="N° de dossier"></td>' +
+    '<td><input type="text" data-id="' + r.id + '" data-k="trame" value="' + esc(r.trame) + '" aria-label="Trame"></td>' +
+    '<td><select data-id="' + r.id + '" data-k="st" aria-label="Statut">' + Object.keys(CLS).map(s => '<option' + (s === r.st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
+    '<td><label class="chk"><input type="checkbox" data-id="' + r.id + '" data-k="dealer"' + (r.dealer ? ' checked' : '') + '> Appelé</label></td>' +
+    '<td>' + esc(r.date) + '</td>' +
+    '<td><button class="del" data-del="' + r.id + '">Supprimer</button></td></tr>').join('')
+    : '<tr><td colspan="6" class="empty">Aucun dossier à afficher.</td></tr>';
+}
+
+function addT() {
+  const num = $('tNum').value.trim();
+  if (!num) { $('tMsg').textContent = 'Saisissez un numéro de dossier.'; return; }
+  if (rows.some(r => r.num.toLowerCase() === num.toLowerCase())) { $('tMsg').textContent = 'Ce numéro existe déjà dans la liste.'; return; }
+  rows.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), num, trame: $('tTrame').value.trim(), st: $('tSt').value, dealer: $('tDealer').checked, date: new Date().toLocaleDateString('fr-FR') });
+  save();
+  $('tMsg').textContent = '';
+  $('tNum').value = ''; $('tTrame').value = ''; $('tDealer').checked = false;
+  $('tNum').focus();
+  drawT();
+}
+
+$('tAdd').onclick = addT;
+['tNum', 'tTrame'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') addT(); }));
+$('tFilters').addEventListener('click', e => { if (e.target.dataset.f) { flt = e.target.dataset.f; drawT(); } });
+$('tSearch').addEventListener('input', drawT);
+$('tBody').addEventListener('change', e => {
+  const t = e.target, r = rows.find(x => x.id === t.dataset.id);
+  if (!r) return;
+  r[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value.trim();
+  save(); drawT();
+});
+$('tBody').addEventListener('click', e => {
+  const t = e.target;
+  if (!t.dataset.del) return;
+  if (t.dataset.arm) { rows = rows.filter(r => r.id !== t.dataset.del); save(); drawT(); }
+  else { t.dataset.arm = 1; t.textContent = 'Confirmer ?'; setTimeout(() => { t.dataset.arm = ''; t.textContent = 'Supprimer'; }, 3000); }
+});
+$('tCopy').onclick = () => {
+  const t = ['Dossier', 'Trame', 'Statut', 'Dealer appelé', 'Ajouté le'].join('\t') + '\n' + rows.map(r => [r.num, r.trame, r.st, r.dealer ? 'Oui' : 'Non', r.date].join('\t')).join('\n');
+  const ok = () => { $('tMsg').textContent = 'Tableau copié : collez-le dans Excel ou Sheets.'; };
+  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+};
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  const k = b.dataset.tab;
+  $('tabMail').classList.toggle('hidden', k !== 'mail');
+  $('tabTrk').classList.toggle('hidden', k !== 'trk');
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+});
+drawT();
 </script>
 </body>
 </html>
