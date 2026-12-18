@@ -287,4 +287,214 @@ const T = {
     sign: "Bien cordialement,",
     body: () => [
       "Nous vous remercions sincèrement pour votre patience et votre compréhension.",
-      "Nous tenons à vous informer que votre dossier est bien en cours d’étude
+      "Nous tenons à vous informer que votre dossier est bien en cours d’étude. Nous sommes actuellement dans l’attente du retour de la cellule dédiée au traitement des demandes de geste commercial.",
+      "Dès que nous aurons leur réponse, nous reviendrons vers vous dans les plus brefs délais.",
+      "Restant à votre entière disposition,"
+    ]
+  },
+  inelig: {
+    objet: "Réponse à votre demande de prise en charge",
+    body: (d, x) => [
+      "Nous vous remercions de votre demande et avons étudié votre dossier avec la plus grande attention. Nous comprenons l’importance de cette démarche pour vous et mesurons la déception que cette réponse peut susciter.",
+      "Après examen, nous sommes au regret de vous informer que votre dossier ne remplit pas les conditions d’éligibilité requises pour bénéficier d’une prise en charge" + (x.motif ? " : " + x.motif.replace(/[.\s]+$/, "") : "") + ". Nous ne sommes donc pas en mesure de donner une suite favorable à votre demande.",
+      "Nous sommes sincèrement désolés de ne pouvoir répondre favorablement à votre attente. Notre équipe reste à votre disposition pour vous apporter toute précision utile concernant cette décision.",
+      "Nous vous prions d’agréer l’expression de notre considération distinguée."
+    ]
+  },
+  cloture: {
+    objet: "Clôture de votre dossier",
+    body: () => [
+      "Nous faisons suite à nos précédents échanges concernant votre dossier. Nous comprenons que votre emploi du temps puisse être chargé et que cette démarche ne soit pas toujours simple à mener.",
+      "Malgré nos sollicitations, nous n’avons pas reçu de retour de votre part. Nous nous voyons donc dans l’obligation de procéder à la clôture de votre dossier.",
+      "Si vous souhaitez toutefois donner suite à votre demande, nous vous invitons à répondre à cet e-mail : nous reviendrons alors vers vous afin d’étudier la suite à y donner.",
+      "Nous restons à votre entière disposition et vous prions d’agréer l’expression de notre considération distinguée."
+    ]
+  },
+  refus: {
+    objet: "Réponse à votre demande de prise en charge",
+    body: (d, x) => [
+      "Nous vous remercions de votre demande et avons examiné votre dossier avec la plus grande attention. Nous comprenons pleinement l’importance de cette démarche pour vous et mesurons la gêne que cette situation peut occasionner.",
+      "Nous sommes néanmoins au regret de vous informer que nous ne sommes pas en mesure de donner une suite favorable à votre demande de prise en charge." + (x.motif ? " Cette décision est motivée par le point suivant : " + x.motif.replace(/[.\s]+$/, "") + "." : ""),
+      "Nous sommes sincèrement désolés de ne pouvoir répondre favorablement à votre attente. Notre équipe reste à votre disposition pour échanger avec vous et vous apporter toute précision utile.",
+      "Nous vous prions de croire en l’expression de notre considération distinguée."
+    ]
+  }
+};
+
+const $ = id => document.getElementById(id);
+const state = () => ({
+  type: document.querySelector("input[name=type]:checked").value,
+  civ: $("civ").value, nom: $("nom").value.trim(),
+  docs: [...document.querySelectorAll("#docsBox input:checked")].map(i => i.value),
+  motif: $("motif").value.trim(), dossier: $("dossier").value.trim()
+});
+
+function render() {
+  const s = state(), t = T[s.type];
+  $("docsBox").classList.toggle("hidden", !["docs", "relance"].includes(s.type));
+  $("motifBox").classList.toggle("hidden", !["refus", "inelig"].includes(s.type));
+  const who = [s.civ, s.nom].filter(Boolean).join(" ");
+  const hello = "Bonjour" + (who ? " " + who : "") + ",";
+  $("objet").value = t.objet + (s.dossier ? " – Dossier n° " + s.dossier : "");
+  $("body").value = [hello, ...(s.dossier ? ["Référence : dossier n° " + s.dossier] : []), ...t.body(null, s), t.sign ? SIGN.replace("Cordialement,", t.sign) : SIGN].join("\n\n").replace("Cordialement,\n\n\nService", "Cordialement,\n\nService");
+}
+
+function copy(text, msg) {
+  const done = () => { $("status").textContent = msg; setTimeout(() => $("status").textContent = "", 2200); };
+  const fallback = () => { const a = document.createElement("textarea"); a.value = text; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); done(); } catch (e) {} a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+document.querySelectorAll("aside input, aside select, aside textarea").forEach(el => el.addEventListener("input", render));
+$("copyAll").onclick = () => copy("Objet : " + $("objet").value + "\n\n" + $("body").value, "E-mail copié");
+$("copyBody").onclick = () => copy($("body").value, "Corps copié");
+render();
+
+/* Goodwill tracker */
+const KEY = 'goodwill_v1';
+let rows = [], flt = 'all';
+try { rows = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { rows = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) { $('tMsg').textContent = 'Enregistrement local indisponible : les données seront perdues à la fermeture.'; } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CLS = { 'En cours': 'run', 'Refusé': 'no', 'Validée': 'ok' };
+const match = (r, k) => k === 'all' || (k === 'todo' ? !r.dealer : r.st === k);
+
+function drawT() {
+  const q = $('tSearch').value.trim().toLowerCase();
+  document.querySelectorAll('#tFilters button').forEach(b => {
+    b.textContent = b.dataset.l + ' (' + rows.filter(r => match(r, b.dataset.f)).length + ')';
+    b.setAttribute('aria-pressed', b.dataset.f === flt);
+  });
+  const list = rows.filter(r => match(r, flt) && (!q || (r.num + ' ' + r.trame).toLowerCase().includes(q)));
+  $('tBody').innerHTML = list.length ? list.map(r => '<tr class="st-' + CLS[r.st] + '">' +
+    '<td><input type="text" data-id="' + r.id + '" data-k="num" value="' + esc(r.num) + '" aria-label="N° de dossier"></td>' +
+    '<td><input type="text" data-id="' + r.id + '" data-k="trame" value="' + esc(r.trame) + '" aria-label="Trame"></td>' +
+    '<td><select data-id="' + r.id + '" data-k="st" aria-label="Statut">' + Object.keys(CLS).map(s => '<option' + (s === r.st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
+    '<td><label class="chk"><input type="checkbox" data-id="' + r.id + '" data-k="dealer"' + (r.dealer ? ' checked' : '') + '> Appelé</label></td>' +
+    '<td>' + esc(r.date) + '</td>' +
+    '<td><button class="del" data-del="' + r.id + '">Supprimer</button></td></tr>').join('')
+    : '<tr><td colspan="6" class="empty">Aucun dossier à afficher.</td></tr>';
+}
+
+function addT() {
+  const num = $('tNum').value.trim();
+  if (!num) { $('tMsg').textContent = 'Saisissez un numéro de dossier.'; return; }
+  if (rows.some(r => r.num.toLowerCase() === num.toLowerCase())) { $('tMsg').textContent = 'Ce numéro existe déjà dans la liste.'; return; }
+  rows.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), num, trame: $('tTrame').value.trim(), st: $('tSt').value, dealer: $('tDealer').checked, date: new Date().toLocaleDateString('fr-FR') });
+  save();
+  $('tMsg').textContent = '';
+  $('tNum').value = ''; $('tTrame').value = ''; $('tDealer').checked = false;
+  $('tNum').focus();
+  drawT();
+}
+
+$('tAdd').onclick = addT;
+['tNum', 'tTrame'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') addT(); }));
+$('tFilters').addEventListener('click', e => { if (e.target.dataset.f) { flt = e.target.dataset.f; drawT(); } });
+$('tSearch').addEventListener('input', drawT);
+$('tBody').addEventListener('change', e => {
+  const t = e.target, r = rows.find(x => x.id === t.dataset.id);
+  if (!r) return;
+  r[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value.trim();
+  save(); drawT();
+});
+$('tBody').addEventListener('click', e => {
+  const t = e.target;
+  if (!t.dataset.del) return;
+  if (t.dataset.arm) { rows = rows.filter(r => r.id !== t.dataset.del); save(); drawT(); }
+  else { t.dataset.arm = 1; t.textContent = 'Confirmer ?'; setTimeout(() => { t.dataset.arm = ''; t.textContent = 'Supprimer'; }, 3000); }
+});
+$('tCopy').onclick = () => {
+  const t = ['Dossier', 'Trame', 'Statut', 'Dealer appelé', 'Ajouté le'].join('\t') + '\n' + rows.map(r => [r.num, r.trame, r.st, r.dealer ? 'Oui' : 'Non', r.date].join('\t')).join('\n');
+  const ok = () => { $('tMsg').textContent = 'Tableau copié : collez-le dans Excel ou Sheets.'; };
+  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+};
+
+/* Trame */
+const RF = ['vin', 'marque', 'achat', 'km', 'dateor', 'ddg', 'piece', 'moteur', 'diag', 'devis', 'rec', 'cov', 'fid', 'camp', 'calc', 'mt'];
+const RDEF = { achat: 'VO', camp: 'Déjà réalisé' };
+const RKEY = 'trame_v1';
+const rEnt = () => [...document.querySelectorAll('#rEnt .ent')].map(d => ({ d: d.children[0].value.trim(), k: d.children[1].value.trim() }));
+function rRow(d = '', k = '') {
+  const w = document.createElement('div');
+  w.className = 'ent';
+  w.innerHTML = '<input type="text" placeholder="jj/mm/aaaa" aria-label="Date entretien"><input type="text" inputmode="numeric" placeholder="km" aria-label="Km entretien"><button class="del" type="button">Retirer</button>';
+  w.children[0].value = d; w.children[1].value = k;
+  w.children[2].onclick = () => { w.remove(); rGen(); };
+  $('rEnt').appendChild(w);
+}
+function rSave() {
+  try { const o = { ent: rEnt() }; RF.forEach(f => o[f] = $('r_' + f).value); localStorage.setItem(RKEY, JSON.stringify(o)); } catch (e) {}
+}
+function rLoad() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(RKEY)); } catch (e) {}
+  RF.forEach(f => { $('r_' + f).value = o && f in o ? o[f] : (RDEF[f] || ''); });
+  $('rEnt').innerHTML = '';
+  ((o && o.ent) || []).forEach(e => rRow(e.d, e.k));
+  if (!$('rEnt').children.length) rRow();
+}
+function rGen() {
+  const v = id => $('r_' + id).value.trim();
+  const km = v('km').replace(/\s*km$/i, '');
+  const money = s => s.replace(/\s*(€|euros?)?\s*(TTC)?\s*$/i, '');
+  const dv = money(v('devis')), mt = money(v('mt'));
+  const ent = rEnt().filter(e => e.d || e.k).map(e => 'Date et km : ' + [e.d, e.k].filter(Boolean).join(' ')).join('\n');
+  $('rOut').value = [
+    '🔑 VIN : ' + v('vin'),
+    '🚗 MARQUE : ' + v('marque'),
+    '🏷️ ACHAT VO : ' + v('achat'),
+    '🛣️ KM : ' + (km ? km + ' km' : ''),
+    '📅 Date OR : ' + v('dateor'),
+    '🛡️ DDG : ' + v('ddg'),
+    '❄️ Pièce imp. : ' + v('piece'),
+    '⚙️ TYPE MOTEUR : ' + v('moteur'),
+    '🩺 Diag : ' + v('diag'),
+    '💶 Devis : ' + (dv ? dv + ' € TTC' : ''),
+    '🔄 Récidive : ' + v('rec'),
+    '⭐ Spécial Coverage : ' + v('cov'),
+    '🔧 Entretiens :',
+    ...(ent ? ['', ent] : []),
+    '',
+    '🤝 Fidélité Client : ' + v('fid'),
+    '📢 Campagne de rappel : ' + v('camp'),
+    '🧮 Calculette Vétusté : ' + v('calc'),
+    '💰 Montant de prise en charge: ' + (mt ? mt + ' € TTC' : '')
+  ].join('\n');
+  rSave();
+}
+$('rForm').addEventListener('input', rGen);
+$('rAddEnt').onclick = () => { rRow(); const i = $('rEnt').querySelectorAll('input'); i[i.length - 2].focus(); };
+$('rCopy').onclick = () => {
+  const t = $('rOut').value;
+  const ok = () => { $('rMsg').textContent = 'Trame copiée'; setTimeout(() => $('rMsg').textContent = '', 2200); };
+  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+};
+$('rClear').onclick = () => {
+  const b = $('rClear');
+  if (b.dataset.arm) {
+    try { localStorage.removeItem(RKEY); } catch (e) {}
+    rLoad(); rGen();
+    b.dataset.arm = ''; b.textContent = 'Tout effacer';
+    $('rMsg').textContent = 'Trame effacée';
+    setTimeout(() => $('rMsg').textContent = '', 2200);
+  } else {
+    b.dataset.arm = 1; b.textContent = 'Confirmer l’effacement ?';
+    setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Tout effacer'; }, 3000);
+  }
+};
+rLoad(); rGen();
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  const k = b.dataset.tab;
+  $('tabMail').classList.toggle('hidden', k !== 'mail');
+  $('tabTrk').classList.toggle('hidden', k !== 'trk');
+  $('tabTrame').classList.toggle('hidden', k !== 'trame');
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+});
+drawT();
+</script>
+</body>
+</html>
