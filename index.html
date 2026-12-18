@@ -81,12 +81,25 @@ td .chk{padding:4px 0}
 td .del{background:transparent;color:var(--muted);border:0;padding:6px 8px;font-weight:400}
 td .del:hover{color:var(--st-no)}
 .empty{color:var(--muted);padding:18px 10px}
+.rap{max-width:1080px;margin:0 auto;padding:24px 16px}
+.rgrid{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:20px;align-items:start}
+@media (max-width:760px){.rgrid{grid-template-columns:1fr}}
+.rpanel{background:var(--panel);border:1px solid var(--line);padding:18px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g2 .full{grid-column:1/-1}
+.ent{display:grid;grid-template-columns:1fr 110px auto;gap:8px;margin-bottom:6px}
+.ent .del{background:transparent;color:var(--muted);border:0;padding:6px 8px;font-weight:400}
+.ent .del:hover{color:var(--st-no)}
+.rout .bar{margin-bottom:10px;align-items:center}
+.rout textarea{width:100%;min-height:560px;resize:vertical;font:15px/1.65 "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:16px;border-radius:0}
+button.alt.danger{color:var(--st-no);border-color:var(--st-no)}
 </style>
 </head>
 <body>
 <nav class="tabs" aria-label="Sections">
   <button data-tab="mail" aria-selected="true">E-mails</button>
   <button data-tab="trk" aria-selected="false">Goodwill tracker</button>
+  <button data-tab="trame" aria-selected="false">Trame</button>
 </nav>
 <div class="app" id="tabMail">
 <aside>
@@ -175,6 +188,45 @@ td .del:hover{color:var(--st-no)}
   <p class="hint" style="margin-top:8px">Les données sont enregistrées dans ce navigateur uniquement (pas sur un autre appareil).</p>
 </section>
 
+<section class="rap hidden" id="tabTrame">
+  <div class="rgrid">
+    <div class="rpanel" id="rForm">
+      <div class="g2">
+        <div class="full"><label class="lbl" for="r_vin">VIN</label><input type="text" id="r_vin" autocomplete="off"></div>
+        <div><label class="lbl" for="r_marque">Marque</label><input type="text" id="r_marque" autocomplete="off"></div>
+        <div><label class="lbl" for="r_achat">Achat VO</label><input type="text" id="r_achat" autocomplete="off"></div>
+        <div><label class="lbl" for="r_km">Km</label><input type="text" id="r_km" inputmode="numeric" autocomplete="off"></div>
+        <div><label class="lbl" for="r_dateor">Date OR</label><input type="text" id="r_dateor" placeholder="jj/mm/aaaa" autocomplete="off"></div>
+        <div><label class="lbl" for="r_ddg">DDG</label><input type="text" id="r_ddg" autocomplete="off"></div>
+        <div><label class="lbl" for="r_piece">Pièce imp.</label><input type="text" id="r_piece" autocomplete="off"></div>
+        <div><label class="lbl" for="r_moteur">Type moteur</label><input type="text" id="r_moteur" autocomplete="off"></div>
+        <div><label class="lbl" for="r_diag">Diag</label><input type="text" id="r_diag" autocomplete="off"></div>
+        <div><label class="lbl" for="r_devis">Devis (€ TTC)</label><input type="text" id="r_devis" inputmode="decimal" autocomplete="off"></div>
+        <div><label class="lbl" for="r_rec">Récidive</label><input type="text" id="r_rec" autocomplete="off"></div>
+        <div class="full"><label class="lbl" for="r_cov">Spécial Coverage</label><input type="text" id="r_cov" autocomplete="off"></div>
+      </div>
+      <span class="lbl" style="margin-top:16px">Entretiens (date et km)</span>
+      <div id="rEnt"></div>
+      <button class="alt" id="rAddEnt" type="button">Ajouter un entretien</button>
+      <div class="g2" style="margin-top:16px">
+        <div class="full"><label class="lbl" for="r_fid">Fidélité client</label><input type="text" id="r_fid" autocomplete="off"></div>
+        <div class="full"><label class="lbl" for="r_camp">Campagne de rappel</label><input type="text" id="r_camp" autocomplete="off"></div>
+        <div class="full"><label class="lbl" for="r_calc">Calculette vétusté</label><input type="text" id="r_calc" autocomplete="off"></div>
+        <div class="full"><label class="lbl" for="r_mt">Montant de prise en charge (€ TTC)</label><input type="text" id="r_mt" inputmode="decimal" autocomplete="off"></div>
+      </div>
+    </div>
+    <div class="rout">
+      <div class="bar">
+        <button id="rCopy" type="button">Copier la trame</button>
+        <button class="alt danger" id="rClear" type="button">Tout effacer</button>
+        <span id="rMsg" class="hint" role="status"></span>
+      </div>
+      <textarea id="rOut" aria-label="Trame générée"></textarea>
+      <p class="hint" style="margin-top:8px">La trame se met à jour à chaque saisie. Les champs sont gardés dans ce navigateur jusqu’à « Tout effacer ».</p>
+    </div>
+  </div>
+</section>
+
 <script>
 const SIGN = "Cordialement,\n\nService Client\nIHEB B.A";
 const T = {
@@ -235,137 +287,4 @@ const T = {
     sign: "Bien cordialement,",
     body: () => [
       "Nous vous remercions sincèrement pour votre patience et votre compréhension.",
-      "Nous tenons à vous informer que votre dossier est bien en cours d’étude. Nous sommes actuellement dans l’attente du retour de la cellule dédiée au traitement des demandes de geste commercial.",
-      "Dès que nous aurons leur réponse, nous reviendrons vers vous dans les plus brefs délais.",
-      "Restant à votre entière disposition,"
-    ]
-  },
-  inelig: {
-    objet: "Réponse à votre demande de prise en charge",
-    body: (d, x) => [
-      "Nous vous remercions de votre demande et avons étudié votre dossier avec la plus grande attention. Nous comprenons l’importance de cette démarche pour vous et mesurons la déception que cette réponse peut susciter.",
-      "Après examen, nous sommes au regret de vous informer que votre dossier ne remplit pas les conditions d’éligibilité requises pour bénéficier d’une prise en charge" + (x.motif ? " : " + x.motif.replace(/[.\s]+$/, "") : "") + ". Nous ne sommes donc pas en mesure de donner une suite favorable à votre demande.",
-      "Nous sommes sincèrement désolés de ne pouvoir répondre favorablement à votre attente. Notre équipe reste à votre disposition pour vous apporter toute précision utile concernant cette décision.",
-      "Nous vous prions d’agréer l’expression de notre considération distinguée."
-    ]
-  },
-  cloture: {
-    objet: "Clôture de votre dossier",
-    body: () => [
-      "Nous faisons suite à nos précédents échanges concernant votre dossier. Nous comprenons que votre emploi du temps puisse être chargé et que cette démarche ne soit pas toujours simple à mener.",
-      "Malgré nos sollicitations, nous n’avons pas reçu de retour de votre part. Nous nous voyons donc dans l’obligation de procéder à la clôture de votre dossier.",
-      "Si vous souhaitez toutefois donner suite à votre demande, nous vous invitons à répondre à cet e-mail : nous reviendrons alors vers vous afin d’étudier la suite à y donner.",
-      "Nous restons à votre entière disposition et vous prions d’agréer l’expression de notre considération distinguée."
-    ]
-  },
-  refus: {
-    objet: "Réponse à votre demande de prise en charge",
-    body: (d, x) => [
-      "Nous vous remercions de votre demande et avons examiné votre dossier avec la plus grande attention. Nous comprenons pleinement l’importance de cette démarche pour vous et mesurons la gêne que cette situation peut occasionner.",
-      "Nous sommes néanmoins au regret de vous informer que nous ne sommes pas en mesure de donner une suite favorable à votre demande de prise en charge." + (x.motif ? " Cette décision est motivée par le point suivant : " + x.motif.replace(/[.\s]+$/, "") + "." : ""),
-      "Nous sommes sincèrement désolés de ne pouvoir répondre favorablement à votre attente. Notre équipe reste à votre disposition pour échanger avec vous et vous apporter toute précision utile.",
-      "Nous vous prions de croire en l’expression de notre considération distinguée."
-    ]
-  }
-};
-
-const $ = id => document.getElementById(id);
-const state = () => ({
-  type: document.querySelector("input[name=type]:checked").value,
-  civ: $("civ").value, nom: $("nom").value.trim(),
-  docs: [...document.querySelectorAll("#docsBox input:checked")].map(i => i.value),
-  motif: $("motif").value.trim(), dossier: $("dossier").value.trim()
-});
-
-function render() {
-  const s = state(), t = T[s.type];
-  $("docsBox").classList.toggle("hidden", !["docs", "relance"].includes(s.type));
-  $("motifBox").classList.toggle("hidden", !["refus", "inelig"].includes(s.type));
-  const who = [s.civ, s.nom].filter(Boolean).join(" ");
-  const hello = "Bonjour" + (who ? " " + who : "") + ",";
-  $("objet").value = t.objet + (s.dossier ? " – Dossier n° " + s.dossier : "");
-  $("body").value = [hello, ...(s.dossier ? ["Référence : dossier n° " + s.dossier] : []), ...t.body(null, s), t.sign ? SIGN.replace("Cordialement,", t.sign) : SIGN].join("\n\n").replace("Cordialement,\n\n\nService", "Cordialement,\n\nService");
-}
-
-function copy(text, msg) {
-  const done = () => { $("status").textContent = msg; setTimeout(() => $("status").textContent = "", 2200); };
-  const fallback = () => { const a = document.createElement("textarea"); a.value = text; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); done(); } catch (e) {} a.remove(); };
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
-}
-
-document.querySelectorAll("aside input, aside select, aside textarea").forEach(el => el.addEventListener("input", render));
-$("copyAll").onclick = () => copy("Objet : " + $("objet").value + "\n\n" + $("body").value, "E-mail copié");
-$("copyBody").onclick = () => copy($("body").value, "Corps copié");
-render();
-
-/* Goodwill tracker */
-const KEY = 'goodwill_v1';
-let rows = [], flt = 'all';
-try { rows = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { rows = []; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) { $('tMsg').textContent = 'Enregistrement local indisponible : les données seront perdues à la fermeture.'; } };
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const CLS = { 'En cours': 'run', 'Refusé': 'no', 'Validée': 'ok' };
-const match = (r, k) => k === 'all' || (k === 'todo' ? !r.dealer : r.st === k);
-
-function drawT() {
-  const q = $('tSearch').value.trim().toLowerCase();
-  document.querySelectorAll('#tFilters button').forEach(b => {
-    b.textContent = b.dataset.l + ' (' + rows.filter(r => match(r, b.dataset.f)).length + ')';
-    b.setAttribute('aria-pressed', b.dataset.f === flt);
-  });
-  const list = rows.filter(r => match(r, flt) && (!q || (r.num + ' ' + r.trame).toLowerCase().includes(q)));
-  $('tBody').innerHTML = list.length ? list.map(r => '<tr class="st-' + CLS[r.st] + '">' +
-    '<td><input type="text" data-id="' + r.id + '" data-k="num" value="' + esc(r.num) + '" aria-label="N° de dossier"></td>' +
-    '<td><input type="text" data-id="' + r.id + '" data-k="trame" value="' + esc(r.trame) + '" aria-label="Trame"></td>' +
-    '<td><select data-id="' + r.id + '" data-k="st" aria-label="Statut">' + Object.keys(CLS).map(s => '<option' + (s === r.st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
-    '<td><label class="chk"><input type="checkbox" data-id="' + r.id + '" data-k="dealer"' + (r.dealer ? ' checked' : '') + '> Appelé</label></td>' +
-    '<td>' + esc(r.date) + '</td>' +
-    '<td><button class="del" data-del="' + r.id + '">Supprimer</button></td></tr>').join('')
-    : '<tr><td colspan="6" class="empty">Aucun dossier à afficher.</td></tr>';
-}
-
-function addT() {
-  const num = $('tNum').value.trim();
-  if (!num) { $('tMsg').textContent = 'Saisissez un numéro de dossier.'; return; }
-  if (rows.some(r => r.num.toLowerCase() === num.toLowerCase())) { $('tMsg').textContent = 'Ce numéro existe déjà dans la liste.'; return; }
-  rows.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), num, trame: $('tTrame').value.trim(), st: $('tSt').value, dealer: $('tDealer').checked, date: new Date().toLocaleDateString('fr-FR') });
-  save();
-  $('tMsg').textContent = '';
-  $('tNum').value = ''; $('tTrame').value = ''; $('tDealer').checked = false;
-  $('tNum').focus();
-  drawT();
-}
-
-$('tAdd').onclick = addT;
-['tNum', 'tTrame'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') addT(); }));
-$('tFilters').addEventListener('click', e => { if (e.target.dataset.f) { flt = e.target.dataset.f; drawT(); } });
-$('tSearch').addEventListener('input', drawT);
-$('tBody').addEventListener('change', e => {
-  const t = e.target, r = rows.find(x => x.id === t.dataset.id);
-  if (!r) return;
-  r[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value.trim();
-  save(); drawT();
-});
-$('tBody').addEventListener('click', e => {
-  const t = e.target;
-  if (!t.dataset.del) return;
-  if (t.dataset.arm) { rows = rows.filter(r => r.id !== t.dataset.del); save(); drawT(); }
-  else { t.dataset.arm = 1; t.textContent = 'Confirmer ?'; setTimeout(() => { t.dataset.arm = ''; t.textContent = 'Supprimer'; }, 3000); }
-});
-$('tCopy').onclick = () => {
-  const t = ['Dossier', 'Trame', 'Statut', 'Dealer appelé', 'Ajouté le'].join('\t') + '\n' + rows.map(r => [r.num, r.trame, r.st, r.dealer ? 'Oui' : 'Non', r.date].join('\t')).join('\n');
-  const ok = () => { $('tMsg').textContent = 'Tableau copié : collez-le dans Excel ou Sheets.'; };
-  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
-};
-
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  const k = b.dataset.tab;
-  $('tabMail').classList.toggle('hidden', k !== 'mail');
-  $('tabTrk').classList.toggle('hidden', k !== 'trk');
-  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-});
-drawT();
-</script>
-</body>
-</html>
+      "Nous tenons à vous informer que votre dossier est bien en cours d’étude
