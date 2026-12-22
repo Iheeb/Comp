@@ -93,6 +93,9 @@ td .del:hover{color:var(--st-no)}
 .rout .bar{margin-bottom:10px;align-items:center}
 .rout textarea{width:100%;min-height:560px;resize:vertical;font:15px/1.65 "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:16px;border-radius:0}
 button.alt.danger{color:var(--st-no);border-color:var(--st-no)}
+.tarea{width:100%;min-width:220px;font:13px/1.45 "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);padding:8px 10px;border-radius:0;resize:vertical;field-sizing:content;min-height:42px;max-height:220px}
+td .tarea{border-color:transparent;background:transparent}
+td .tarea:hover{border-color:var(--line)}
 </style>
 </head>
 <body>
@@ -162,7 +165,7 @@ button.alt.danger{color:var(--st-no);border-color:var(--st-no)}
 <section class="trk hidden" id="tabTrk">
   <div class="trkform">
     <div><label class="lbl" for="tNum">N° de dossier</label><input type="text" id="tNum" autocomplete="off"></div>
-    <div><label class="lbl" for="tTrame">Trame</label><input type="text" id="tTrame" autocomplete="off"></div>
+    <div><label class="lbl" for="tTrame">Trame</label><textarea id="tTrame" rows="2" class="tarea"></textarea></div>
     <div><label class="lbl" for="tSt">Statut</label><select id="tSt"><option>En cours</option><option>Refusé</option><option>Validée</option></select></div>
     <label class="chk"><input type="checkbox" id="tDealer"> Dealer appelé</label>
     <button id="tAdd">Ajouter</button>
@@ -218,21 +221,12 @@ button.alt.danger{color:var(--st-no);border-color:var(--st-no)}
     <div class="rout">
       <div class="bar">
         <button id="rCopy" type="button">Copier la trame</button>
-        <button class="alt" id="rAdd" type="button">Ajouter à l’export</button>
+        <button class="alt" id="rSend" type="button">Envoyer au tracker</button>
         <button class="alt danger" id="rClear" type="button">Tout effacer</button>
         <span id="rMsg" class="hint" role="status"></span>
       </div>
       <textarea id="rOut" aria-label="Trame générée"></textarea>
       <p class="hint" style="margin-top:8px">La trame se met à jour à chaque saisie. Les champs sont gardés dans ce navigateur jusqu’à « Tout effacer ».</p>
-      <div style="margin-top:24px">
-        <span class="lbl" id="xTitle">Export : 1 dossier par ligne</span>
-        <div class="tblwrap"><table style="min-width:420px"><thead><tr><th>VIN</th><th>Marque</th><th>Km</th><th>Montant</th><th></th></tr></thead><tbody id="xBody"></tbody></table></div>
-        <div class="bar" style="margin-top:10px;align-items:center">
-          <button class="alt" id="xCopy" type="button">Copier l’export (Excel / Sheets)</button>
-          <button class="alt danger" id="xClear" type="button">Vider la liste</button>
-          <span id="xMsg" class="hint" role="status"></span>
-        </div>
-      </div>
     </div>
   </div>
 </section>
@@ -378,7 +372,7 @@ function drawT() {
   const list = rows.filter(r => match(r, flt) && (!q || (r.num + ' ' + r.trame).toLowerCase().includes(q)));
   $('tBody').innerHTML = list.length ? list.map(r => '<tr class="st-' + CLS[r.st] + '">' +
     '<td><input type="text" data-id="' + r.id + '" data-k="num" value="' + esc(r.num) + '" aria-label="N° de dossier"></td>' +
-    '<td><input type="text" data-id="' + r.id + '" data-k="trame" value="' + esc(r.trame) + '" aria-label="Trame"></td>' +
+    '<td><textarea class="tarea" rows="2" data-id="' + r.id + '" data-k="trame" aria-label="Trame">' + esc(r.trame) + '</textarea></td>' +
     '<td><select data-id="' + r.id + '" data-k="st" aria-label="Statut">' + Object.keys(CLS).map(s => '<option' + (s === r.st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td>' +
     '<td><label class="chk"><input type="checkbox" data-id="' + r.id + '" data-k="dealer"' + (r.dealer ? ' checked' : '') + '> Appelé</label></td>' +
     '<td>' + esc(r.date) + '</td>' +
@@ -399,7 +393,7 @@ function addT() {
 }
 
 $('tAdd').onclick = addT;
-['tNum', 'tTrame'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') addT(); }));
+['tNum'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') addT(); }));
 $('tFilters').addEventListener('click', e => { if (e.target.dataset.f) { flt = e.target.dataset.f; drawT(); } });
 $('tSearch').addEventListener('input', drawT);
 $('tBody').addEventListener('change', e => {
@@ -415,7 +409,8 @@ $('tBody').addEventListener('click', e => {
   else { t.dataset.arm = 1; t.textContent = 'Confirmer ?'; setTimeout(() => { t.dataset.arm = ''; t.textContent = 'Supprimer'; }, 3000); }
 });
 $('tCopy').onclick = () => {
-  const t = ['Dossier', 'Trame', 'Statut', 'Dealer appelé', 'Ajouté le'].join('\t') + '\n' + rows.map(r => [r.num, r.trame, r.st, r.dealer ? 'Oui' : 'Non', r.date].join('\t')).join('\n');
+  const q = v => { v = String(v).replace(/\r\n?/g, '\n'); return /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const t = ['Dossier', 'Trame', 'Statut', 'Dealer appelé', 'Ajouté le'].map(q).join('\t') + '\n' + rows.map(r => [r.num, r.trame, r.st, r.dealer ? 'Oui' : 'Non', r.date].map(q).join('\t')).join('\n');
   const ok = () => { $('tMsg').textContent = 'Tableau copié : collez-le dans Excel ou Sheets.'; };
   const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
@@ -495,52 +490,13 @@ $('rClear').onclick = () => {
     setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Tout effacer'; }, 3000);
   }
 };
-/* Export : 1 dossier par ligne */
-const XKEY = 'trame_list_v1';
-let xs = [];
-try { xs = JSON.parse(localStorage.getItem(XKEY)) || []; } catch (e) { xs = []; }
-const xSave = () => { try { localStorage.setItem(XKEY, JSON.stringify(xs)); } catch (e) {} };
-const XCOLS = [['vin', 'VIN'], ['marque', 'Marque'], ['achat', 'Achat VO'], ['km', 'Km'], ['dateor', 'Date OR'], ['ddg', 'DDG'], ['piece', 'Pièce imp.'], ['moteur', 'Type moteur'], ['diag', 'Diag'], ['devis', 'Devis € TTC'], ['rec', 'Récidive'], ['cov', 'Spécial Coverage'], ['ent', 'Entretiens'], ['fid', 'Fidélité Client'], ['camp', 'Campagne de rappel'], ['calc', 'Calculette Vétusté'], ['mt', 'Prise en charge € TTC']];
-const cell = (o, k) => {
-  const s = k === 'ent' ? o.ent.map(e => [e.d, e.k].filter(Boolean).join(' ')).join(' | ')
-    : k === 'km' ? o.km.replace(/\s*km$/i, '')
-    : (k === 'devis' || k === 'mt') ? o[k].replace(/\s*(€|euros?)?\s*(TTC)?\s*$/i, '')
-    : o[k];
-  return String(s).replace(/\s+/g, ' ').trim();
+/* Envoyer la trame au tracker */
+$('rSend').onclick = () => {
+  $('tTrame').value = $('rOut').value;
+  document.querySelector('.tabs button[data-tab="trk"]').click();
+  $('tMsg').textContent = 'Trame ajoutée au formulaire : saisissez le n° de dossier puis cliquez sur Ajouter.';
+  $('tNum').focus();
 };
-function drawX() {
-  $('xBody').innerHTML = xs.length ? xs.map((o, i) => '<tr><td>' + esc(o.vin) + '</td><td>' + esc(o.marque) + '</td><td>' + esc(cell(o, 'km')) + '</td><td>' + esc(cell(o, 'mt')) + '</td><td><button class="del" data-i="' + i + '">Retirer</button></td></tr>').join('')
-    : '<tr><td colspan="5" class="empty">Aucun dossier dans l’export.</td></tr>';
-  $('xTitle').textContent = 'Export : 1 dossier par ligne (' + xs.length + ')';
-}
-const flash = (id, m) => { $(id).textContent = m; setTimeout(() => $(id).textContent = '', 2400); };
-$('rAdd').onclick = () => {
-  const o = { ent: rEnt().filter(e => e.d || e.k) };
-  RF.forEach(f => o[f] = $('r_' + f).value.trim());
-  if (!o.vin) { flash('rMsg', 'Renseignez au moins le VIN.'); return; }
-  xs.push(o); xSave(); drawX();
-  try { localStorage.removeItem(RKEY); } catch (e) {}
-  rLoad(); rGen();
-  flash('rMsg', 'Ajouté à l’export, formulaire vidé');
-};
-$('xBody').addEventListener('click', e => {
-  const i = e.target.dataset.i;
-  if (i === undefined) return;
-  xs.splice(+i, 1); xSave(); drawX();
-});
-$('xCopy').onclick = () => {
-  if (!xs.length) { flash('xMsg', 'La liste est vide.'); return; }
-  const t = XCOLS.map(c => c[1]).join('\t') + '\n' + xs.map(o => XCOLS.map(c => cell(o, c[0])).join('\t')).join('\n');
-  const ok = () => flash('xMsg', 'Export copié : collez-le dans Excel ou Sheets.');
-  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
-  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
-};
-$('xClear').onclick = () => {
-  const b = $('xClear');
-  if (b.dataset.arm) { xs = []; xSave(); drawX(); b.dataset.arm = ''; b.textContent = 'Vider la liste'; }
-  else { b.dataset.arm = 1; b.textContent = 'Confirmer ?'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Vider la liste'; }, 3000); }
-};
-drawX();
 
 rLoad(); rGen();
 
