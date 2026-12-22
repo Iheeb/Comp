@@ -218,11 +218,21 @@ button.alt.danger{color:var(--st-no);border-color:var(--st-no)}
     <div class="rout">
       <div class="bar">
         <button id="rCopy" type="button">Copier la trame</button>
+        <button class="alt" id="rAdd" type="button">Ajouter à l’export</button>
         <button class="alt danger" id="rClear" type="button">Tout effacer</button>
         <span id="rMsg" class="hint" role="status"></span>
       </div>
       <textarea id="rOut" aria-label="Trame générée"></textarea>
       <p class="hint" style="margin-top:8px">La trame se met à jour à chaque saisie. Les champs sont gardés dans ce navigateur jusqu’à « Tout effacer ».</p>
+      <div style="margin-top:24px">
+        <span class="lbl" id="xTitle">Export : 1 dossier par ligne</span>
+        <div class="tblwrap"><table style="min-width:420px"><thead><tr><th>VIN</th><th>Marque</th><th>Km</th><th>Montant</th><th></th></tr></thead><tbody id="xBody"></tbody></table></div>
+        <div class="bar" style="margin-top:10px;align-items:center">
+          <button class="alt" id="xCopy" type="button">Copier l’export (Excel / Sheets)</button>
+          <button class="alt danger" id="xClear" type="button">Vider la liste</button>
+          <span id="xMsg" class="hint" role="status"></span>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -485,6 +495,53 @@ $('rClear').onclick = () => {
     setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Tout effacer'; }, 3000);
   }
 };
+/* Export : 1 dossier par ligne */
+const XKEY = 'trame_list_v1';
+let xs = [];
+try { xs = JSON.parse(localStorage.getItem(XKEY)) || []; } catch (e) { xs = []; }
+const xSave = () => { try { localStorage.setItem(XKEY, JSON.stringify(xs)); } catch (e) {} };
+const XCOLS = [['vin', 'VIN'], ['marque', 'Marque'], ['achat', 'Achat VO'], ['km', 'Km'], ['dateor', 'Date OR'], ['ddg', 'DDG'], ['piece', 'Pièce imp.'], ['moteur', 'Type moteur'], ['diag', 'Diag'], ['devis', 'Devis € TTC'], ['rec', 'Récidive'], ['cov', 'Spécial Coverage'], ['ent', 'Entretiens'], ['fid', 'Fidélité Client'], ['camp', 'Campagne de rappel'], ['calc', 'Calculette Vétusté'], ['mt', 'Prise en charge € TTC']];
+const cell = (o, k) => {
+  const s = k === 'ent' ? o.ent.map(e => [e.d, e.k].filter(Boolean).join(' ')).join(' | ')
+    : k === 'km' ? o.km.replace(/\s*km$/i, '')
+    : (k === 'devis' || k === 'mt') ? o[k].replace(/\s*(€|euros?)?\s*(TTC)?\s*$/i, '')
+    : o[k];
+  return String(s).replace(/\s+/g, ' ').trim();
+};
+function drawX() {
+  $('xBody').innerHTML = xs.length ? xs.map((o, i) => '<tr><td>' + esc(o.vin) + '</td><td>' + esc(o.marque) + '</td><td>' + esc(cell(o, 'km')) + '</td><td>' + esc(cell(o, 'mt')) + '</td><td><button class="del" data-i="' + i + '">Retirer</button></td></tr>').join('')
+    : '<tr><td colspan="5" class="empty">Aucun dossier dans l’export.</td></tr>';
+  $('xTitle').textContent = 'Export : 1 dossier par ligne (' + xs.length + ')';
+}
+const flash = (id, m) => { $(id).textContent = m; setTimeout(() => $(id).textContent = '', 2400); };
+$('rAdd').onclick = () => {
+  const o = { ent: rEnt().filter(e => e.d || e.k) };
+  RF.forEach(f => o[f] = $('r_' + f).value.trim());
+  if (!o.vin) { flash('rMsg', 'Renseignez au moins le VIN.'); return; }
+  xs.push(o); xSave(); drawX();
+  try { localStorage.removeItem(RKEY); } catch (e) {}
+  rLoad(); rGen();
+  flash('rMsg', 'Ajouté à l’export, formulaire vidé');
+};
+$('xBody').addEventListener('click', e => {
+  const i = e.target.dataset.i;
+  if (i === undefined) return;
+  xs.splice(+i, 1); xSave(); drawX();
+});
+$('xCopy').onclick = () => {
+  if (!xs.length) { flash('xMsg', 'La liste est vide.'); return; }
+  const t = XCOLS.map(c => c[1]).join('\t') + '\n' + xs.map(o => XCOLS.map(c => cell(o, c[0])).join('\t')).join('\n');
+  const ok = () => flash('xMsg', 'Export copié : collez-le dans Excel ou Sheets.');
+  const fb = () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) {} a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+};
+$('xClear').onclick = () => {
+  const b = $('xClear');
+  if (b.dataset.arm) { xs = []; xSave(); drawX(); b.dataset.arm = ''; b.textContent = 'Vider la liste'; }
+  else { b.dataset.arm = 1; b.textContent = 'Confirmer ?'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Vider la liste'; }, 3000); }
+};
+drawX();
+
 rLoad(); rGen();
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
